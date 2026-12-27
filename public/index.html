@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a0b10">
+<title>Cinema Server</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0b10;--panel:#151720;--panel2:#1d2030;--ink:#f4f1ea;--muted:#9a9dae;--amber:#ffb84d;--line:#303343;--red:#ff8090}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{min-height:100vh;background:radial-gradient(90% 78% at 50% 0,#202333 0,#11121b 54%,#090a0f 100%);color:var(--ink);font:15px Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit;min-width:0;color:var(--ink)}
+button{height:48px;padding:0 20px;border:0;border-radius:14px;background:#222536;font-weight:700;cursor:pointer;transition:transform .15s ease,filter .15s ease}
+button:hover:not(:disabled){filter:brightness(1.12)}button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.4;cursor:default}
+input{height:48px;padding:0 18px;border:1px solid #292c39;border-radius:14px;background:#0e1018;outline:none}
+input:focus{border-color:#8b6738;box-shadow:0 0 0 2px #ffb84d22}
+.logo{font:700 36px Georgia,"Times New Roman",serif;color:var(--amber);letter-spacing:.1px;line-height:1.15}
+.m{color:var(--muted)}.g{flex:1;min-width:0}.c{display:flex;flex-direction:column;gap:12px}.r{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.p{background:#151720;border:1px solid #ffffff16;border-radius:20px}
+.a{background:var(--amber);color:#211500}.x{background:none;color:var(--red);padding:0 8px;min-width:28px;height:34px;border-radius:8px}
+/* Owner login — same quiet frame as reference 16 */
+#login{width:320px;max-width:92vw;margin:0 auto;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:22px;background:#1d2030;border:1px solid #353849;border-radius:18px;box-shadow:0 24px 70px #0008}
+#login .logo{font-size:24px}#login .m{font-size:13px}#login button{height:44px}
+/* Dashboard — locked 16:9 cinema control layout */
+main{display:grid;grid-template-columns:minmax(0,1fr) 448px;gap:16px;min-height:100vh;height:100vh;padding:20px;align-items:stretch}
+main>section{min-width:0;min-height:0;display:flex;flex-direction:column;gap:16px}
+main>section>.logo{margin:0 0 2px}
+main>section>.r:first-of-type{gap:16px}
+#url{flex:1;min-width:160px;height:76px;border-radius:24px;padding:0 26px;font-size:24px}
+#load{height:76px;min-width:142px;border-radius:24px;font-size:21px}
+.screen{position:relative;isolation:isolate;width:100%;aspect-ratio:2.32;min-height:180px;flex:1;overflow:hidden;background:#171829;border-radius:24px}
+.screen video{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;z-index:2}
+.landscape{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#29263f 0%,#5d405c 55%,#9a6075 100%);z-index:1}
+.landscape:before{content:"";position:absolute;inset:0;background:#2a2747;clip-path:polygon(0 72%,22% 36%,40% 66%,60% 45%,100% 79%,100% 100%,0 100%)}
+.landscape:after{content:"";position:absolute;inset:0;background:#11101f;clip-path:polygon(0 88%,30% 70%,59% 90%,83% 77%,100% 90%,100% 100%,0 100%)}
+.landscape .sun{position:absolute;z-index:2;width:18%;aspect-ratio:1;left:59%;top:24%;border-radius:50%;background:#ffe2a8}
+.screen video.active{display:block}
+#bar{width:100%;height:7px;padding:0;border:0;border-radius:0;background:#353740;accent-color:#ff5a6e;cursor:pointer}
+.controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.controls button{height:76px;min-width:88px;border-radius:24px;font-size:22px}
+.controls #play{min-width:140px}.controls #x1,.controls #x2{min-width:76px}
+#msg{font-size:13px;overflow-wrap:anywhere}
+.aside{width:448px;min-width:0;padding:24px;flex:0 0 448px;gap:18px;overflow:hidden;border-radius:28px}
+.aside> b{font-size:24px;line-height:1.2}
+#list{display:flex;flex-direction:column;gap:12px;min-height:0}
+.member{flex-wrap:nowrap!important;gap:12px!important;min-width:0}
+.member .av{width:52px;height:52px;flex:0 0 52px;border-radius:50%;background:#2f6bea;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;object-fit:cover}
+.member .g{font-size:22px;overflow-wrap:anywhere}
+.member .x{font-size:20px}
+#chat{min-height:70px;max-height:250px;overflow:auto;gap:12px;padding-right:4px}
+#chat .r{flex-wrap:nowrap;align-items:flex-start}
+#chat .g{overflow-wrap:anywhere;min-width:0;font-size:14px}
+#chat .x{flex:0 0 auto}
+.aside .actions{margin-top:auto;display:flex;gap:12px}
+.aside .actions button{height:76px;border-radius:22px;font-size:21px;flex:1;padding:0 16px}
+.aside .actions #clear{flex:0 0 auto}
+/* Dialogs */
+.shade{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px)}
+.pop{width:430px;max-width:94vw;padding:22px;background:#1d2030;border:1px solid #3a3d50;border-radius:18px;box-shadow:0 22px 70px #0009}
+.pop b{font-size:19px}.pop .m{font-size:13px}.pop input{width:100%}.pop .r{flex-wrap:nowrap}.pop .r button{flex:1}
+#err,#adderr{color:var(--red);font-size:13px;min-height:1em}
+@media(max-width:1050px){
+  main{grid-template-columns:minmax(0,1fr) 320px;padding:14px;gap:12px}
+  .aside{width:320px;flex-basis:320px;padding:16px}
+  .aside> b{font-size:19px}.member .av{width:40px;height:40px;flex-basis:40px}.member .g{font-size:17px}
+  .aside .actions button{height:58px;font-size:16px}
+  #url{height:58px;font-size:17px}#load{height:58px;min-width:110px;font-size:17px}
+  .controls button{height:54px;min-width:64px;font-size:16px;border-radius:16px}.controls #play{min-width:100px}
+}
+@media(max-width:700px){
+  main{height:auto;min-height:100vh;display:flex;flex-direction:column;padding:12px}
+  main>section{gap:10px}.logo{font-size:28px}#url{height:48px;border-radius:14px;padding:0 14px;font-size:14px}#load{height:48px;min-width:88px;border-radius:14px;font-size:14px}
+  .screen{flex:none;aspect-ratio:16/9;min-height:0}.controls{gap:6px}.controls button{height:42px;min-width:48px;border-radius:12px;padding:0 10px;font-size:13px}
+  .controls #play{min-width:68px}.controls #x1,.controls #x2{min-width:48px}
+  .aside{width:100%;flex:1 0 auto;min-height:300px}.aside .actions button{height:48px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<form id="login" class="p c">
+  <span class="logo">Cinema Server</span>
+  <span class="m">Sirf owner ke liye</span>
+  <input id="pw" type="password" placeholder="Owner password" aria-label="Owner password" required autocomplete="current-password">
+  <button class="a">Dashboard kholo</button>
+  <span id="err" role="alert"></span>
+</form>
+<main id="dash" hidden>
+  <section>
+    <span class="logo">Cinema Server</span>
+    <div class="r">
+      <input id="url" placeholder="HTTPS MP4 ya M3U8 link" aria-label="Movie link" autocomplete="url">
+      <button class="a" id="load" type="button">Confirm</button>
+    </div>
+    <div class="screen p">
+      <div class="landscape" id="poster"><div class="sun"></div></div>
+      <video id="v" muted playsinline></video>
+    </div>
+    <input id="bar" type="range" min="0" value="0" step="1" aria-label="Movie ki jagah">
+    <div class="r controls">
+      <button id="back" type="button">−10s</button>
+      <button id="stop" type="button">Stop</button>
+      <button id="play" class="a" type="button">▶ Play</button>
+      <button id="fwd" type="button">+10s</button>
+      <span id="msg" class="g m" role="status"></span>
+      <button id="x1" class="a" type="button">1x</button>
+      <button id="x2" type="button">2x</button>
+    </div>
+  </section>
+  <aside class="p c aside">
+    <b id="count">Members</b>
+    <div id="list"></div>
+    <b>Chat</b>
+    <div id="chat" class="c g"></div>
+    <div class="actions">
+      <button class="g" id="add" type="button">+ Member</button>
+      <button id="clear" type="button">Clear 😂</button>
+    </div>
+  </aside>
+</main>
+<div id="addbox" class="shade" hidden>
+  <form id="addform" class="p c pop">
+    <b>Naya member</b>
+    <input id="name" placeholder="Naam" maxlength="20" required autocomplete="off">
+    <input id="mpw" type="password" placeholder="Password (6 ya zyada)" minlength="6" required autocomplete="new-password">
+    <span id="adderr" role="alert"></span>
+    <div class="r"><button type="button" data-close>Cancel</button><button class="a">Banao</button></div>
+  </form>
+</div>
+<div id="loadbox" class="shade" hidden>
+  <div class="p c pop">
+    <b>Ye movie sab ke liye load karein?</b>
+    <span class="m">Chalti hui movie badal jayegi.</span>
+    <div class="r"><button type="button" data-close>Cancel</button><button class="a" id="loadyes" type="button">Load karo</button></div>
+  </div>
+</div>
+<div id="delbox" class="shade" hidden>
+  <div class="p c pop">
+    <b id="deltext"></b>
+    <div class="r"><button type="button" data-close>Ruko</button><button class="a" id="delyes" type="button" style="background:#ff5a6e;color:#26080d">Hatao</button></div>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem('t'), socket, delId;
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body && JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+function el(tag, props) { return Object.assign(document.createElement(tag), props); }
+function logout() { sessionStorage.removeItem('t'); location.reload(); }
+function open_() {
+  $('login').hidden = true; $('dash').hidden = false;
+  socket = io({ auth: { token } });
+  socket.on('connect_error', e => { if (e.message === 'unauthorized') logout(); });
+  socket.on('movie', onMovie);
+  socket.on('chat', list => $('chat').replaceChildren(...list.map(m => {
+    const row = el('div', { className: 'r' });
+    const del = el('button', { className: 'x', textContent: '✕', ariaLabel: 'Message hatao', type: 'button' });
+    del.onclick = () => api('DELETE', '/api/owner/messages/' + m.id).catch(x => { $('msg').textContent = x.message; });
+    const text = el('span', { className: 'g', textContent: m.name + ': ' + m.text });
+    text.style.overflowWrap = 'anywhere'; text.style.minWidth = '0';
+    row.style.flexWrap = 'nowrap';
+    row.append(text, del);
+    return row;
+  })));
+  socket.on('state', s => {
+    $('count').textContent = `Members · ${s.online} online`;
+    $('list').replaceChildren(...s.members.map(m => {
+      const row = el('div', { className: 'r member' });
+      const av = m.dp ? el('img', { className: 'av', src: m.dp, alt: '' }) : el('span', { className: 'av', textContent: m.name[0].toUpperCase() });
+      const info = el('span', { className: 'g', textContent: m.name + (m.seat ? ` · seat ${m.seat}` : '') });
+      const dot = el('span', { textContent: '●', title: m.online ? 'online' : 'offline' });
+      dot.style.color = m.online ? '#3ddc97' : '#5b5f74';
+      const mute = el('button', { className: 'x', textContent: '🎙', title: 'Mic band karo', ariaLabel: m.name + ' ka mic band karo', type: 'button' });
+      mute.onclick = () => api('POST', '/api/owner/mute/' + m.id).catch(x => { $('msg').textContent = x.message; });
+      const del = el('button', { className: 'x', textContent: '🗑', title: 'Member hatao', ariaLabel: m.name + ' ko hatao', type: 'button' });
+      del.onclick = () => { delId = m.id; $('deltext').textContent = m.name + ' ko hatana hai?'; $('delbox').hidden = false; };
+      row.append(av, info, dot, mute, del);
+      return row;
+    }));
+  });
+}
+const close_ = () => { $('addbox').hidden = $('delbox').hidden = $('loadbox').hidden = true; };
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = close_);
+$('add').onclick = () => { $('addform').reset(); $('adderr').textContent = ''; $('addbox').hidden = false; };
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  try { token = (await api('POST', '/api/owner/login', { password: $('pw').value })).token; sessionStorage.setItem('t', token); open_(); }
+  catch (x) { $('err').textContent = x.message; }
+};
+$('addform').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('POST', '/api/owner/members', { name: $('name').value, password: $('mpw').value }); close_(); }
+  catch (x) { $('adderr').textContent = x.message; }
+};
+$('delyes').onclick = () => api('DELETE', '/api/owner/members/' + delId).then(close_).catch(x => { $('deltext').textContent = x.message; });
+const v = $('v');
+let mv = {}, loaded = null, hls;
+function onMovie(m) {
+  mv = m;
+  $('poster').hidden = !!m.url;
+  v.classList.toggle('active', !!m.url);
+  if (m.url !== loaded) {
+    loaded = m.url; hls?.destroy(); hls = null;
+    if (m.url && /\.m3u8(\?|$)/i.test(m.url) && window.Hls?.isSupported()) { hls = new Hls(); hls.loadSource(m.url); hls.attachMedia(v); }
+    else if (m.url) v.src = m.url;
+  }
+  if (Math.abs(v.currentTime - m.position) > 1) v.currentTime = m.position;
+  v.playbackRate = m.rate;
+  m.playing ? v.play().catch(() => {}) : v.pause();
+  $('play').className = m.playing ? '' : 'a'; $('stop').className = m.playing ? 'a' : '';
+  $('x1').className = m.rate === 1 ? 'a' : ''; $('x2').className = m.rate === 2 ? 'a' : '';
+}
+v.ontimeupdate = () => { $('bar').max = v.duration || 0; $('bar').value = v.currentTime; };
+const send = body => api('POST', '/api/owner/movie', body).then(() => { $('msg').textContent = ''; }).catch(x => { $('msg').textContent = x.message; });
+$('load').onclick = () => { if ($('url').value.trim()) $('loadbox').hidden = false; };
+$('loadyes').onclick = () => { close_(); send({ action: 'load', url: $('url').value.trim() }); };
+$('play').onclick = () => send({ action: 'play' });
+$('stop').onclick = () => send({ action: 'stop' });
+$('back').onclick = () => send({ action: 'seek', position: v.currentTime - 10 });
+$('fwd').onclick = () => send({ action: 'seek', position: v.currentTime + 10 });
+$('bar').onchange = () => send({ action: 'seek', position: Number($('bar').value) });
+$('x1').onclick = () => send({ action: 'rate', rate: 1 });
+$('x2').onclick = () => send({ action: 'rate', rate: 2 });
+$('clear').onclick = () => api('DELETE', '/api/owner/reactions').catch(x => { $('msg').textContent = x.message; });
+if (token) open_();
+</script>
+</body>
+</html>
