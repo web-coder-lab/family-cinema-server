@@ -1,5 +1,6 @@
 const express = require('express');
 const http = require('http');
+const https = require('https');
 const path = require('path');
 const crypto = require('crypto');
 const argon2 = require('argon2');
@@ -65,6 +66,32 @@ const broadcast = async () => io.emit('state', await state());
 
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'family-cinema' }));
 
+app.get('/api/stream', (req, res) => {
+  let target;
+  try { target = new URL(String(req.query.u || '')); } catch { return res.status(400).end('bad url'); }
+  if (target.protocol !== 'https:' && target.protocol !== 'http:') return res.status(400).end('bad url');
+  const lib = target.protocol === 'https:' ? https : http;
+  const headers = {
+    'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/122.0.0.0 Mobile Safari/537.36',
+    accept: '*/*',
+    referer: target.origin + '/'
+  };
+  if (req.headers.range) headers.range = req.headers.range;
+  const preq = lib.request(target, { method: 'GET', headers }, pres => {
+    if (pres.statusCode >= 300 && pres.statusCode < 400 && pres.headers.location) {
+      return res.redirect(302, '/api/stream?u=' + encodeURIComponent(new URL(pres.headers.location, target).href));
+    }
+    res.status(pres.statusCode || 200);
+    for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+      if (pres.headers[h]) res.setHeader(h, pres.headers[h]);
+    }
+    if (!pres.headers['content-type']) res.setHeader('content-type', 'video/mp4');
+    pres.pipe(res);
+  });
+  preq.on('error', () => { if (!res.headersSent) res.status(502).end('stream fail'); });
+  preq.end();
+});
+
 app.post('/api/owner/login', wrap(async (req, res) => {
   if (blocked(req)) return fail(res, 429, 'Thori der baad koshish karo');
   if (!crypto.timingSafeEqual(sha(String(req.body.password || '')), sha(OWNER))) {
@@ -122,7 +149,13 @@ app.delete('/api/owner/members/:id', guard('owner'), wrap(async (req, res) => {
 // Movie ka asal waqt sirf server ke paas hai
 let movie = { url: null, position: 0, rate: 1, playing: false, at: Date.now() };
 const now = () => movie.playing ? movie.position + (Date.now() - movie.at) / 1000 * movie.rate : movie.position;
-const view = () => ({ url: movie.url, position: now(), rate: movie.rate, playing: movie.playing });
+const publicBase = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+const view = () => ({
+  url: movie.url && publicBase ? `${publicBase}/api/stream?u=${encodeURIComponent(movie.url)}` : movie.url,
+  position: now(),
+  rate: movie.rate,
+  playing: movie.playing
+});
 setInterval(() => io.emit('movie', view()), 5000).unref();
 
 app.post('/api/owner/movie', guard('owner'), wrap(async (req, res) => {
@@ -134,7 +167,7 @@ app.post('/api/owner/movie', guard('owner'), wrap(async (req, res) => {
     let link;
     try { link = new URL(raw); } catch { return fail(res, 400, 'Link ghalat hai'); }
     if (link.protocol !== 'https:' && link.protocol !== 'http:') return fail(res, 400, 'Link ghalat hai');
-    Object.assign(next, { url: link.href, position: 0, rate: 1, playing: false });
+    Object.assign(next, { url: link.href, position: 0, rate: 1, playing: true });
   } else if (!movie.url) return fail(res, 409, 'Pehle movie load karo');
   else if (action === 'play') next.playing = true;
   else if (action === 'stop') next.playing = false;
