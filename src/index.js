@@ -129,9 +129,11 @@ app.post('/api/owner/movie', guard('owner'), wrap(async (req, res) => {
   const { action, url, position, rate } = req.body;
   const next = { ...movie, position: now(), at: Date.now() };
   if (action === 'load') {
+    let raw = String(url || '').trim();
+    if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
     let link;
-    try { link = new URL(url); } catch { return fail(res, 400, 'Link ghalat hai'); }
-    if (link.protocol !== 'https:' || !/\.(mp4|m3u8)$/i.test(link.pathname)) return fail(res, 400, 'Sirf https MP4 ya M3U8 link');
+    try { link = new URL(raw); } catch { return fail(res, 400, 'Link ghalat hai'); }
+    if (link.protocol !== 'https:' && link.protocol !== 'http:') return fail(res, 400, 'Link ghalat hai');
     Object.assign(next, { url: link.href, position: 0, rate: 1, playing: false });
   } else if (!movie.url) return fail(res, 409, 'Pehle movie load karo');
   else if (action === 'play') next.playing = true;

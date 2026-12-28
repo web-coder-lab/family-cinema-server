@@ -90,7 +90,7 @@ main>section>.r:first-of-type{gap:16px}
   <section>
     <span class="logo">Cinema Server</span>
     <div class="r">
-      <input id="url" placeholder="HTTPS MP4 ya M3U8 link" aria-label="Movie link" autocomplete="url">
+      <input id="url" placeholder="Koi bhi movie link" aria-label="Movie link" autocomplete="url">
       <button class="a" id="load" type="button">Confirm</button>
     </div>
     <div class="screen p">
@@ -208,7 +208,7 @@ function onMovie(m) {
   v.classList.toggle('active', !!m.url);
   if (m.url !== loaded) {
     loaded = m.url; hls?.destroy(); hls = null;
-    if (m.url && /\.m3u8(\?|$)/i.test(m.url) && window.Hls?.isSupported()) { hls = new Hls(); hls.loadSource(m.url); hls.attachMedia(v); }
+    if (m.url && (/\.m3u8(\?|$)/i.test(m.url) || /m3u8/i.test(m.url)) && window.Hls?.isSupported()) { hls = new Hls(); hls.loadSource(m.url); hls.attachMedia(v); }
     else if (m.url) v.src = m.url;
   }
   if (Math.abs(v.currentTime - m.position) > 1) v.currentTime = m.position;
